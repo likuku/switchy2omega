@@ -23,12 +23,40 @@
 go run ./cmd/switchy2omega -in SwitchyOptions.bak -out ZeroOmegaOptions.bak
 ```
 
-也可以先编译再使用：
+也可以先编译再使用二进制：
 
 ```bash
 go build -o switchy2omega ./cmd/switchy2omega
 ./switchy2omega -in SwitchyOptions.bak -out ZeroOmegaOptions.bak
 ```
+
+## 编译与交叉编译指南
+
+本项目使用 Go module，模块名为 `switchy2omega`。在项目根目录下使用 `go build` 进行跨平台编译，推荐在无 CGO 环境下进行静态编译。
+
+**构建当前平台二进制**：
+
+```bash
+go build -o switchy2omega ./cmd/switchy2omega
+```
+
+**跨平台静态编译**：
+
+```bash
+# Linux x86_64-bit Intel
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o switchy2omega-linux-amd64 ./cmd/switchy2omega
+
+# Linux ARM 64-bit
+CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o switchy2omega-linux-arm64 ./cmd/switchy2omega
+
+# macOS x86_64-bit
+CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -o switchy2omega-darwin-amd64 ./cmd/switchy2omega
+
+# Windows x86_64-bit
+CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -o switchy2omega-windows-amd64.exe ./cmd/switchy2omega
+```
+
+编译产物将自动被 `.gitignore` 忽略，不需要手动管理。
 
 ## 开发与测试
 
@@ -37,6 +65,8 @@ go build -o switchy2omega ./cmd/switchy2omega
 ```bash
 go test ./...
 ```
+
+全部测试通过后方可提交代码。
 
 ## 项目结构
 
