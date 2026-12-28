@@ -12,15 +12,34 @@
 *.test
 *.out
 
-# 本项目编译产物
-/switchy2omega
-/switchy2omega.exe
+# 代码覆盖率与测试产物
+coverage.html
+coverage.txt
+coverage.xml
+*.coverprofile
+profile.cov
 
-# Go 工作区
+# Go 工作区文件
 go.work
 go.work.sum
 
-# 编辑器/系统
-.DS_Store
-.idea/
-.vscode/
+# 环境变量文件
+.env
+
+# 编辑器/IDE 配置
+# .idea/
+# .vscode/
+
+# 本项目编译产物（与 README.md 中的交叉编译命令对应）
+/switchy2omega
+/switchy2omega.exe
+
+# 以下目录/文件由交叉编译生成，平台相关
+# linux/amd64
+# linux/arm64
+# darwin/amd64
+# darwin/arm64
+# windows/amd64.exe
+
+# .gitignore 自身与备份文件不纳入版本管理
+!.gitignore
