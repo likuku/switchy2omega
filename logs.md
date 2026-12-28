@@ -44,3 +44,11 @@
 
 - 润色 `AGENTS.md` 第 7 行“安全检查”措辞：统一标点与表述，去除重复，明确“本机用户名”与“提交信息”范围。
 - 保持原有语义不变，补充例外说明格式为“（Git author/committer 除外）”。
+
+## 2026-12-28T15:42:41Z 修复 https 全站 URL 通配触发 Chrome 52 限制告警
+
+- 问题：转换后的 ZeroOmega 备份在 Switch rules 界面提示 “Full URL matching is no longer possible for https:// URLs as of Chrome 52...”，原因是全站 URL 通配（如 `*.cn/*`、`*://*.example.com/*`）被转换为 `UrlWildcardCondition`。
+- TDD：先修改/新增测试（`internal/convert/convert_test.go`），覆盖全站通配降级为 Host 通配、pattern 归一化、带具体路径的 URL 通配保守保留、真实样本不再产出 URL 条件；先运行测试确认失败。
+- 实现：在 `internal/convert/convert.go` 中将 `mapConditionType` 重构为 `mapCondition`，新增 `wildcardHostPattern`，对路径仅为 `/*`（或等价全站） 的 wildcard 降级为 `HostWildcardCondition` 并去除 scheme/路径；带具体路径的规则保持 `UrlWildcardCondition`。
+- 验证：`go test ./...` 全部通过；真实样本转换后 71 条规则均不再产生 URL 条件。
+- 文档：更新 `README.md` 功能说明与变动记录。

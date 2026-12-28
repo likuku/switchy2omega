@@ -7,6 +7,8 @@
 - 解析 SwitchySharp 备份：Base64 + 双层 JSON 编码。
 - 转换手动代理情景（FixedProfile）：支持 HTTP/HTTPS/FTP/SOCKS4/SOCKS5、`useSameProxy`、分协议代理、bypassList。
 - 转换自动切换情景（SwitchProfile）：支持 wildcard/regexp 规则，按模式自动映射为 Host/URL 条件。
+- 全站 URL 通配（如 `*.cn/*`、`*://*.example.com/*`）会自动降级为 Host 通配（如 `*.cn`、`*.example.com`），避免 Chrome 52+ 对 https 完整 URL 匹配的限制告警。
+- 带具体路径的 URL 通配会保守保留为 URL 条件（避免放宽匹配语义）。
 - 转换默认规则（defaultRule）作为自动切换的兜底情景。
 - 支持规则列表（ruleList）情景（当启用时）。
 - 转换常用全局设置（启动情景、快速切换、确认删除等）。
@@ -79,3 +81,4 @@ go test ./...
 ## 变动记录
 
 - 2026-12-28：初始化项目，实现 SwitchySharp 到 ZeroOmega 的单文件转换工具（含测试、CLI、GPLv3 许可证）。
+- 2026-12-28：修复全站 URL 通配规则在 ZeroOmega 中触发 “Full URL matching is no longer possible for https:// URLs as of Chrome 52” 告警的问题；将 `/*` 全站通配降级为 Host 通配并归一化 pattern。

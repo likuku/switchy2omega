@@ -205,7 +205,7 @@ func convertFixedProfile(p SwitchyProfile, name string) map[string]any {
 }
 
 func convertRule(r SwitchyRule, idToName map[string]string) map[string]any {
-	condType := mapConditionType(r.PatternType, r.URLPattern)
+	condType, pattern := mapCondition(r.PatternType, r.URLPattern)
 	profileName := resolveProfileRef(r.ProfileID, idToName)
 	if profileName == "" {
 		profileName = "direct"
@@ -213,27 +213,35 @@ func convertRule(r SwitchyRule, idToName map[string]string) map[string]any {
 	return map[string]any{
 		"condition": map[string]any{
 			"conditionType": condType,
-			"pattern":       r.URLPattern,
+			"pattern":       pattern,
 		},
 		"profileName": profileName,
 	}
 }
 
-func mapConditionType(patternType, pattern string) string {
+// mapCondition 将 SwitchySharp 的规则映射为 ZeroOmega 条件类型和 pattern。
+// 对于“全站 URL 通配”（路径仅为 /*）会降级为 Host 通配，并归一化 pattern，
+// 以避免 Chrome 52+ 无法对 https 请求做完整 URL 匹配导致的告警。
+func mapCondition(patternType, pattern string) (string, string) {
 	pt := strings.ToLower(strings.TrimSpace(patternType))
 	isRegex := pt == "regexp" || pt == "regex"
-	isURL := isURLPattern(pattern)
+	p := strings.TrimSpace(pattern)
+
 	if isRegex {
-		if isURL {
-			return "UrlRegexCondition"
+		if isURLPattern(p) {
+			return "UrlRegexCondition", p
 		}
-		return "HostRegexCondition"
+		return "HostRegexCondition", p
 	}
-	// wildcard / default
-	if isURL {
-		return "UrlWildcardCondition"
+
+	// wildcard：优先尝试把“全站 URL 通配”降级为 Host 通配
+	if host, ok := wildcardHostPattern(p); ok {
+		return "HostWildcardCondition", host
 	}
-	return "HostWildcardCondition"
+	if isURLPattern(p) {
+		return "UrlWildcardCondition", p
+	}
+	return "HostWildcardCondition", p
 }
 
 func isURLPattern(pattern string) bool {
@@ -251,6 +259,48 @@ func isURLPattern(pattern string) bool {
 		return true
 	}
 	return false
+}
+
+// wildcardHostPattern 判断 wildcard pattern 是否为“全站匹配”（路径仅为 /* 或空）。
+// 若是，返回归一化后的 host pattern；否则返回 ("", false)。
+func wildcardHostPattern(pattern string) (string, bool) {
+	p := strings.TrimSpace(pattern)
+	if p == "" {
+		return "", false
+	}
+
+	hostPart := p
+	if strings.Contains(p, "://") {
+		parts := strings.SplitN(p, "://", 2)
+		hostPart = parts[1]
+	} else if !strings.Contains(p, "/") {
+		// 不含 scheme 也不含路径，本来就是 host 通配
+		return "", false
+	}
+
+	// 此时 hostPart 可能是 "www.example.com/*"、"*.cn/*"、"example.com/path"
+	slash := strings.Index(hostPart, "/")
+	if slash < 0 {
+		// 有 scheme 但没有路径，如 "*://www.example.com" 视为全站
+		host := strings.TrimSpace(hostPart)
+		if host == "" {
+			return "", false
+		}
+		return host, true
+	}
+
+	host := hostPart[:slash]
+	path := hostPart[slash:] // 包含 '/'
+	// 仅当路径是 "/*" 或 "/" 或 "*" 时，才认为是全站匹配，可安全降级
+	if path == "/*" || path == "/" || path == "*" {
+		host = strings.TrimSpace(host)
+		if host == "" {
+			return "", false
+		}
+		return host, true
+	}
+
+	return "", false
 }
 
 func parseProxyServer(raw, defaultScheme string) map[string]any {

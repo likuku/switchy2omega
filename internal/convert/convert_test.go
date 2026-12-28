@@ -170,8 +170,9 @@ func TestConvert_AutoSwitch规则映射(t *testing.T) {
 		cond := mustMap(t, rm["condition"])
 		byName[cond["pattern"].(string)] = rm
 	}
-	assertCondType(t, byName, "*.cn/*", "UrlWildcardCondition")
-	assertCondType(t, byName, "*://*.cctv.com/*", "UrlWildcardCondition")
+	// 全站 URL 通配（仅 /* 路径）应降级为 Host 条件，避免 Chrome 52+ https 完整 URL 限制
+	assertCondType(t, byName, "*.cn", "HostWildcardCondition")
+	assertCondType(t, byName, "*.cctv.com", "HostWildcardCondition")
 	assertCondType(t, byName, "*.example.com", "HostWildcardCondition")
 	assertCondType(t, byName, "^https://.*\\.google\\.com/.*", "UrlRegexCondition")
 	assertCondType(t, byName, ".*\\.google\\.com", "HostRegexCondition")
@@ -183,8 +184,8 @@ func TestConvert_AutoSwitch规则映射(t *testing.T) {
 	if byName["*.example.com"]["profileName"] != "pi" {
 		t.Fatalf("profileName=%v", byName["*.example.com"]["profileName"])
 	}
-	if byName["*.cn/*"]["profileName"] != "direct" {
-		t.Fatalf("direct profileName=%v", byName["*.cn/*"]["profileName"])
+	if byName["*.cn"]["profileName"] != "direct" {
+		t.Fatalf("direct profileName=%v", byName["*.cn"]["profileName"])
 	}
 }
 
@@ -345,5 +346,99 @@ func assertCondType(t *testing.T, byName map[string]map[string]any, pattern, wan
 	cond := mustMap(t, rm["condition"])
 	if cond["conditionType"] != want {
 		t.Fatalf("pattern=%s conditionType=%v, 期望 %s", pattern, cond["conditionType"], want)
+	}
+}
+
+func TestConvert_全站URL通配降级为Host通配(t *testing.T) {
+	bak := &SwitchyBackup{
+		Profiles: map[string]SwitchyProfile{
+			"pi": {Name: "pi", ProxyMode: "manual", ProxySocks: "127.0.0.1:1080", SocksVersion: 5, ID: "pi"},
+		},
+		Config: SwitchyConfig{ProxyMode: "auto"},
+		Rules: []SwitchyRule{
+			{ID: "r1", URLPattern: "*.cn/*", PatternType: "wildcard", ProfileID: "direct"},
+			{ID: "r2", URLPattern: "*://*.cctv.com/*", PatternType: "wildcard", ProfileID: "direct"},
+			{ID: "r3", URLPattern: "https://*.safecharge.com/*", PatternType: "wildcard", ProfileID: "direct"},
+			{ID: "r4", URLPattern: "*://www.1337xx.to/*", PatternType: "wildcard", ProfileID: "direct"},
+			{ID: "r5", URLPattern: "http://galaxy.bjcathay.com/*", PatternType: "wildcard", ProfileID: "direct"},
+			{ID: "r6", URLPattern: "https://checkout.steampowered.com/*", PatternType: "wildcard", ProfileID: "direct"},
+		},
+		DefaultRule: SwitchyRule{ID: "defaultRule", ProfileID: "pi"},
+	}
+	out := Convert(bak)
+	rules := mustSlice(t, mustProfile(t, out, "+auto switch")["rules"])
+	byPattern := map[string]map[string]any{}
+	for _, r := range rules {
+		rm := mustMap(t, r)
+		cond := mustMap(t, rm["condition"])
+		byPattern[cond["pattern"].(string)] = rm
+	}
+
+	// 全站匹配（路径仅为 /*）应降级为 HostWildcardCondition，并归一化 pattern
+	assertCondType(t, byPattern, "*.cn", "HostWildcardCondition")
+	assertCondType(t, byPattern, "*.cctv.com", "HostWildcardCondition")
+	assertCondType(t, byPattern, "*.safecharge.com", "HostWildcardCondition")
+	assertCondType(t, byPattern, "www.1337xx.to", "HostWildcardCondition")
+	assertCondType(t, byPattern, "galaxy.bjcathay.com", "HostWildcardCondition")
+	assertCondType(t, byPattern, "checkout.steampowered.com", "HostWildcardCondition")
+
+	// 不应残留原始 URL 形式
+	for _, old := range []string{"*.cn/*", "*://*.cctv.com/*", "https://*.safecharge.com/*", "*://www.1337xx.to/*"} {
+		if _, ok := byPattern[old]; ok {
+			t.Fatalf("不应保留未归一化的 URL pattern: %s", old)
+		}
+	}
+}
+
+func TestConvert_带具体路径的URL通配保守保留(t *testing.T) {
+	bak := &SwitchyBackup{
+		Profiles: map[string]SwitchyProfile{
+			"pi": {Name: "pi", ProxyMode: "manual", ProxySocks: "127.0.0.1:1080", SocksVersion: 5, ID: "pi"},
+		},
+		Config: SwitchyConfig{ProxyMode: "auto"},
+		Rules: []SwitchyRule{
+			// 路径不是 /*，降级为 host 会放宽语义，需保留 URL 条件
+			{ID: "r1", URLPattern: "https://example.com/api/*", PatternType: "wildcard", ProfileID: "direct"},
+			{ID: "r2", URLPattern: "*://example.com/path", PatternType: "wildcard", ProfileID: "direct"},
+		},
+		DefaultRule: SwitchyRule{ID: "defaultRule", ProfileID: "pi"},
+	}
+	out := Convert(bak)
+	rules := mustSlice(t, mustProfile(t, out, "+auto switch")["rules"])
+	byPattern := map[string]map[string]any{}
+	for _, r := range rules {
+		rm := mustMap(t, r)
+		cond := mustMap(t, rm["condition"])
+		byPattern[cond["pattern"].(string)] = rm
+	}
+	assertCondType(t, byPattern, "https://example.com/api/*", "UrlWildcardCondition")
+	assertCondType(t, byPattern, "*://example.com/path", "UrlWildcardCondition")
+}
+
+func TestConvertBytes_真实样本_全站URL通配已降级(t *testing.T) {
+	root := filepath.Clean("../..")
+	in, err := os.ReadFile(filepath.Join(root, "SwitchyOptions.bak"))
+	if err != nil {
+		t.Fatalf("读取样本失败: %v", err)
+	}
+	outBytes, err := ConvertBytes(in)
+	if err != nil {
+		t.Fatalf("ConvertBytes 失败: %v", err)
+	}
+	var out map[string]any
+	if err := json.Unmarshal(outBytes, &out); err != nil {
+		t.Fatalf("输出不是合法 JSON: %v", err)
+	}
+	sw := mustMap(t, out["+auto switch"])
+	rules := mustSlice(t, sw["rules"])
+	for _, r := range rules {
+		rm := mustMap(t, r)
+		cond := mustMap(t, rm["condition"])
+		ct, _ := cond["conditionType"].(string)
+		pattern, _ := cond["pattern"].(string)
+		// 真实样本里没有需要按路径区分的规则；全站 URL 通配都应降级，避免 Chrome 52+ https 限制告警
+		if ct == "UrlWildcardCondition" || ct == "UrlRegexCondition" {
+			t.Fatalf("真实样本不应产生 URL 条件（会触发 Chrome https 限制告警）: type=%s pattern=%s", ct, pattern)
+		}
 	}
 }
