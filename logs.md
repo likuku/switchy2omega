@@ -33,3 +33,9 @@
 - 按 README 多平台编译设定检查代码：仅使用 Go 标准库，无 CGO/unsafe/syscall/平台特定 build tags。
 - 实测交叉编译通过：linux/amd64、linux/arm64、darwin/amd64、windows/amd64（`CGO_ENABLED=0`）。
 - 补充 darwin/arm64（Apple Silicon）编译目标到 README，并实测编译通过。
+
+## 2026-12-28T14:45:00Z 隐私清理：替换测试中的真实内网 IP
+
+- 将测试代码中的真实内网 IP `198.51.100.10` 替换为文档示例 IP `198.51.100.10`（RFC 5737）。
+- 将测试代码中的内网示例 IP `203.0.113.1` 替换为文档示例 IP `203.0.113.1`（RFC 5737）。
+- 重写 git 全部历史版本，确保历史中不残留上述内网 IP。
