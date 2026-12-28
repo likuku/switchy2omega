@@ -31,8 +31,7 @@ go.work.sum
 # .vscode/
 
 # 本项目编译产物（与 README.md 中的交叉编译命令对应）
-/switchy2omega
-/switchy2omega.exe
+/switchy2omega*
 
 # 以下目录/文件由交叉编译生成，平台相关
 # linux/amd64
