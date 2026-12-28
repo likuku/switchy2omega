@@ -1,0 +1,26 @@
+# 备份文件（本地样本，不入库）
+*.bak
+
+# Go 编译产物
+/bin/
+/dist/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+
+# 本项目编译产物
+/switchy2omega
+/switchy2omega.exe
+
+# Go 工作区
+go.work
+go.work.sum
+
+# 编辑器/系统
+.DS_Store
+.idea/
+.vscode/

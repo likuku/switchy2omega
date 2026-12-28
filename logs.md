@@ -1,0 +1,29 @@
+# 操作日志（UTC）
+
+## 2026-12-28T14:12:06Z 初始化与需求分析
+
+- 查看当前目录文件：`AGENTS.md`、`SwitchyOptions.bak`、`ZeroOmegaOptions-2026-12-28T14_01_43.800Z.bak`。
+- 分析 SwitchySharp 备份格式：Base64 编码，解码后为 JSON；`profiles/config/rules/selectedProfile/defaultRule/quickSwitchProfiles` 六个字段为双层 JSON 字符串。
+- 分析 ZeroOmega 备份格式：明文 JSON，`schemaVersion=2`，顶层使用 `+` 前缀表示情景模式、`-` 前缀表示全局设置。
+- 确认实现方案：Go 单文件 CLI（`-in/-out`），TDD 开发，全量覆盖规则/代理场景；`*.bak` 不入库。
+
+## 2026-12-28T14:12:30Z 项目初始化
+
+- 执行 `git init` 初始化仓库。
+- 新增 `.gitignore`：忽略 `*.bak`、Go 编译产物、本项目产物（`switchy2omega`）。
+- 复制系统 `GPL-3` 许可证为 `LICENSE`。
+- 新增 `README.md`、`go.mod`，创建 `cmd/switchy2omega` 与 `internal/convert` 目录。
+
+## 2026-12-28T14:13:10Z TDD：先写测试
+
+- 新增 `internal/convert/convert_test.go`：覆盖 Base64+双层JSON 解析、HTTP/SOCKS4/SOCKS5/分协议代理、bypassList、wildcard/regexp 的 Host/URL 条件映射、defaultRule 兜底、启动项映射、ruleList 启用、真实样本转换。
+- 新增 `cmd/switchy2omega/main_test.go`：覆盖 CLI 单文件转换与缺参校验。
+- 先运行测试，确认因未实现而失败（编译错误）。
+
+## 2026-12-28T14:14:20Z 实现与验证
+
+- 实现 `internal/convert/switchy.go`：解析 SwitchySharp 备份（Base64 + 双层 JSON，规则按原始顺序解析）。
+- 实现 `internal/convert/convert.go`：转换为 ZeroOmega 结构（FixedProfile/SwitchProfile/RuleListProfile、条件映射、设置映射）。
+- 实现 `cmd/switchy2omega/main.go`：`-in/-out` 单文件转换 CLI。
+- 执行 `go test ./...` 全部通过。
+- 使用真实样本验证：`go run ./cmd/switchy2omega -in SwitchyOptions.bak -out /tmp/opencode/omega-converted.bak`，输出包含 4 个情景（3 个手动 + 1 个 auto switch）、71 条规则、`schemaVersion=2`、`defaultProfileName=pi`。
