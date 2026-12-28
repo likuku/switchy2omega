@@ -27,3 +27,9 @@
 - 实现 `cmd/switchy2omega/main.go`：`-in/-out` 单文件转换 CLI。
 - 执行 `go test ./...` 全部通过。
 - 使用真实样本验证：`go run ./cmd/switchy2omega -in SwitchyOptions.bak -out /tmp/opencode/omega-converted.bak`，输出包含 4 个情景（3 个手动 + 1 个 auto switch）、71 条规则、`schemaVersion=2`、`defaultProfileName=pi`。
+
+## 2026-12-28T14:30:00Z 多平台兼容性检查与补充
+
+- 按 README 多平台编译设定检查代码：仅使用 Go 标准库，无 CGO/unsafe/syscall/平台特定 build tags。
+- 实测交叉编译通过：linux/amd64、linux/arm64、darwin/amd64、windows/amd64（`CGO_ENABLED=0`）。
+- 补充 darwin/arm64（Apple Silicon）编译目标到 README，并实测编译通过。

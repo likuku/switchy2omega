@@ -49,8 +49,11 @@ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o switchy2omega-linux-amd64 ./cm
 # Linux ARM 64-bit
 CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o switchy2omega-linux-arm64 ./cmd/switchy2omega
 
-# macOS x86_64-bit
+# macOS x86_64-bit (Intel)
 CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -o switchy2omega-darwin-amd64 ./cmd/switchy2omega
+
+# macOS ARM 64-bit (Apple Silicon)
+CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -o switchy2omega-darwin-arm64 ./cmd/switchy2omega
 
 # Windows x86_64-bit
 CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -o switchy2omega-windows-amd64.exe ./cmd/switchy2omega
